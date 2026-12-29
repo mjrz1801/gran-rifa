@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="navyBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#153466"/>
+      <stop offset="100%" stop-color="#071630"/>
+    </linearGradient>
+    <linearGradient id="goldTicket" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE08D"/>
+      <stop offset="50%" stop-color="#F5C451"/>
+      <stop offset="100%" stop-color="#D99B1F"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded navy badge with gold border -->
+  <rect x="3" y="3" width="58" height="58" rx="14" fill="url(#navyBg)" stroke="#F5C451" stroke-width="3"/>
+
+  <!-- Golden raffle ticket tilted slightly -->
+  <g transform="rotate(-12 32 32)">
+    <path d="M13 21a3 3 0 0 1 3-3h32a3 3 0 0 1 3 3v6.2a4.8 4.8 0 0 0 0 9.6V43a3 3 0 0 1-3 3H16a3 3 0 0 1-3-3v-6.2a4.8 4.8 0 0 0 0-9.6V21z" fill="url(#goldTicket)"/>
+    <!-- Perforation dashed line -->
+    <line x1="25" y1="21" x2="25" y2="43" stroke="#081A38" stroke-width="2" stroke-dasharray="3 3" stroke-linecap="round"/>
+    <!-- Lucky star on the ticket -->
+    <polygon points="38,24.5 40.3,29.3 45.6,30 41.7,33.7 42.7,39 38,36.4 33.3,39 34.3,33.7 30.4,30 35.7,29.3" fill="#081A38"/>
+  </g>
+</svg>
