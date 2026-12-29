@@ -92,7 +92,7 @@ function buildDefaultRifa(): Rifa {
     subtitulo: 'LOTERÍA DEL NIÑO',
     descripcion:
       'Participa en nuestra Gran Rifa de Lotería del Niño y llévate uno de los 2 pares de zapatillas de fútbol PUMA de última generación. Sorteo transparente vinculado a los premios oficiales de la Lotería del Niño.',
-    imagen_url: './images/premio-zapatillas-puma.jpg',
+    imagen_url: './images/premio-zapatillas-puma-real.jpg',
     precio_boleto: 2,
     moneda: '€',
     total_numeros: 100,

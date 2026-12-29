@@ -26,7 +26,7 @@ export function RaffleConfigModal({ open, rifa, onClose, onSaved }: RaffleConfig
   const [titulo, setTitulo] = useState('');
   const [subtitulo, setSubtitulo] = useState('LOTERÍA DEL NIÑO');
   const [descripcion, setDescripcion] = useState('');
-  const [imagenUrl, setImagenUrl] = useState('./images/premio-zapatillas-puma.jpg');
+  const [imagenUrl, setImagenUrl] = useState('./images/premio-zapatillas-puma-real.jpg');
   const [precioBoleto, setPrecioBoleto] = useState('2');
   const [moneda, setMoneda] = useState('€');
   const [totalNumeros, setTotalNumeros] = useState('100');
@@ -66,7 +66,7 @@ export function RaffleConfigModal({ open, rifa, onClose, onSaved }: RaffleConfig
       setDescripcion(
         'Gran Rifa organizada con total transparencia vinculada a los premios oficiales de la Lotería del Niño.'
       );
-      setImagenUrl('./images/premio-zapatillas-puma.jpg');
+      setImagenUrl('./images/premio-zapatillas-puma-real.jpg');
       setPrecioBoleto('2');
       setMoneda('€');
       setTotalNumeros('100');

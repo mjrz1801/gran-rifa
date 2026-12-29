@@ -127,7 +127,7 @@ export function RaffleHero({ rifa, soldCount }: RaffleHeroProps) {
       {/* Imagen del Premio + Descripción + Barra de Progreso */}
       <div className="p-5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
         <div className="lg:col-span-5">
-          <div className="relative overflow-hidden rounded-2xl bg-[#0A1D3D] aspect-video shadow-md border border-slate-200">
+          <div className="relative overflow-hidden rounded-2xl bg-[#0A1D3D] aspect-[4/3] shadow-md border border-slate-200">
             {rifa.imagen_url ? (
               <img
                 src={resolveAssetUrl(rifa.imagen_url)}
