@@ -10,7 +10,19 @@ export const DEMO_ADMIN_PASS = 'RifaAdmin2027!';
 export interface AuthUser {
   id: string;
   email: string;
+  displayName: string;
   isDemo: boolean;
+}
+
+function resolveDisplayName(email: string, metadata?: Record<string, unknown>): string {
+  const custom = typeof metadata?.display_name === 'string' ? metadata.display_name.trim() : '';
+  if (custom) return custom;
+  const full = typeof metadata?.full_name === 'string' ? metadata.full_name.trim() : '';
+  if (full) return `${full} (Admin)`;
+  if (email.toLowerCase() === DEMO_ADMIN_EMAIL.toLowerCase()) {
+    return 'Mauricio Rios (Admin)';
+  }
+  return email;
 }
 
 interface AuthContextValue {
@@ -32,9 +44,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (supabase) {
       supabase.auth.getSession().then(({ data }) => {
         if (data.session?.user) {
+          const email = data.session.user.email ?? 'admin';
           setUser({
             id: data.session.user.id,
-            email: data.session.user.email ?? 'admin',
+            email,
+            displayName: resolveDisplayName(email, data.session.user.user_metadata),
             isDemo: false,
           });
         } else {
@@ -47,9 +61,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         data: { subscription },
       } = supabase.auth.onAuthStateChange((_event, session) => {
         if (session?.user) {
+          const email = session.user.email ?? 'admin';
           setUser({
             id: session.user.id,
-            email: session.user.email ?? 'admin',
+            email,
+            displayName: resolveDisplayName(email, session.user.user_metadata),
             isDemo: false,
           });
         } else {
@@ -97,6 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const demoUser: AuthUser = {
         id: 'demo-admin',
         email: DEMO_ADMIN_EMAIL,
+        displayName: 'Mauricio Rios (Admin)',
         isDemo: true,
       };
       window.sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(demoUser));

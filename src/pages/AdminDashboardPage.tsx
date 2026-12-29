@@ -270,7 +270,7 @@ export function AdminDashboardPage() {
                 type="button"
                 onClick={() => void handleSignOut()}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/40 bg-rose-500/15 hover:bg-rose-500/30 px-3.5 py-2 text-xs font-semibold text-rose-100 transition-colors cursor-pointer"
-                title={`Cerrar sesión (${user?.email ?? 'admin'})`}
+                title={`Cerrar sesión (${user?.displayName ?? 'Mauricio Rios (Admin)'})`}
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>Salir</span>
@@ -306,8 +306,11 @@ export function AdminDashboardPage() {
                   </button>
                 );
               })}
-              <span className="ml-auto hidden lg:inline text-xs text-slate-400">
-                Sesión: <strong className="text-slate-200">{user?.email}</strong>
+              <span className="ml-auto text-xs text-slate-300">
+                Sesión:{' '}
+                <strong className="text-[#F5C451]">
+                  {user?.displayName || 'Mauricio Rios (Admin)'}
+                </strong>
               </span>
             </nav>
           )}
