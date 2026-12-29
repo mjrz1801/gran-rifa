@@ -153,7 +153,7 @@ export function RaffleHero({ rifa, soldCount }: RaffleHeroProps) {
 
         <div className="lg:col-span-7 space-y-4">
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-            {rifa.descripcion || 'Selecciona tus números de la suerte y resérvalos al instante por WhatsApp.'}
+            {rifa.descripcion || 'Consulta los números disponibles en tiempo real y participa en nuestra Gran Rifa.'}
           </p>
 
           {/* Reglas del Sorteo Lotería del Niño */}
