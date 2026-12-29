@@ -14,7 +14,9 @@ export interface Rifa {
   fecha_sorteo: string;
   whatsapp_contacto: string;
   organizador: string;
+  organizador_logo_url?: string;
   patrocinador: string;
+  patrocinador_logo_url?: string;
   regla_primer_premio: string;
   regla_segundo_premio: string;
   activa: boolean;
@@ -103,7 +105,9 @@ export interface RifaConfigInput {
   fecha_sorteo: string;
   whatsapp_contacto: string;
   organizador: string;
+  organizador_logo_url?: string;
   patrocinador: string;
+  patrocinador_logo_url?: string;
   regla_primer_premio: string;
   regla_segundo_premio: string;
   activa: boolean;

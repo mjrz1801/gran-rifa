@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Calendar, Shield, Award, Ticket, Trophy } from 'lucide-react';
 import type { Rifa } from '../../types/database';
 import { formatCurrency, formatDrawDateBanner, resolveAssetUrl } from '../../lib/formatters';
@@ -7,29 +8,67 @@ interface RaffleHeroProps {
   soldCount: number;
 }
 
+function BrandLogoBadge({
+  roleLabel,
+  name,
+  logoUrl,
+  fallbackIcon,
+}: {
+  roleLabel: string;
+  name: string;
+  logoUrl: string;
+  fallbackIcon: 'organizer' | 'sponsor';
+}) {
+  const [imgError, setImgError] = useState(false);
+  const resolved = resolveAssetUrl(logoUrl);
+
+  return (
+    <div className="flex flex-col items-center text-center gap-1.5">
+      <div className="w-20 h-20 sm:w-28 sm:h-28 rounded-2xl bg-white p-1.5 shadow-lg border-2 border-[#F5C451]/80 flex items-center justify-center overflow-hidden">
+        {resolved && !imgError ? (
+          <img
+            src={resolved}
+            alt={`${roleLabel}: ${name}`}
+            onError={() => setImgError(true)}
+            className="w-full h-full object-contain rounded-xl"
+          />
+        ) : fallbackIcon === 'organizer' ? (
+          <Shield className="w-9 h-9 text-[#0B1E3D]" />
+        ) : (
+          <Award className="w-9 h-9 text-[#0B1E3D]" />
+        )}
+      </div>
+      <span className="text-[10px] sm:text-[11px] font-extrabold tracking-[0.2em] uppercase text-[#F5C451]">
+        {roleLabel}
+      </span>
+      <span className="text-xs font-bold leading-tight text-white max-w-[130px]">{name}</span>
+    </div>
+  );
+}
+
 export function RaffleHero({ rifa, soldCount }: RaffleHeroProps) {
   const remaining = Math.max(0, rifa.total_numeros - soldCount);
   const progress =
     rifa.total_numeros > 0 ? Math.min(100, Math.round((soldCount / rifa.total_numeros) * 100)) : 0;
 
+  const organizerLogo = rifa.organizador_logo_url || './images/logo-organiza.png';
+  const sponsorLogo = rifa.patrocinador_logo_url || './images/logo-patrocina.png';
+
   return (
     <section className="overflow-hidden rounded-3xl bg-white shadow-xl border border-slate-200/80">
-      {/* Cabecera estilo cartel oficial Lotería del Niño */}
-      <div className="navy-poster-bg relative px-5 pt-6 pb-7 sm:px-8 text-white">
+      {/* Cabecera estilo cartel oficial Lotería del Niño con logos Organiza y Patrocina */}
+      <div className="navy-poster-bg relative px-4 pt-6 pb-7 sm:px-8 text-white">
         <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-amber-300 via-[#F5C451] to-amber-300" />
 
-        <div className="grid grid-cols-1 sm:grid-cols-[120px_1fr_120px] items-center gap-4">
-          {/* Organizador */}
-          <div className="hidden sm:flex flex-col items-center text-center gap-1.5">
-            <div className="w-16 h-16 rounded-2xl bg-white/10 border border-amber-300/40 flex items-center justify-center shadow-inner">
-              <Shield className="w-8 h-8 text-[#F5C451]" />
-            </div>
-            <span className="text-[10px] font-bold tracking-widest uppercase text-amber-300/90">
-              Organiza
-            </span>
-            <span className="text-xs font-semibold leading-tight text-slate-100">
-              {rifa.organizador || 'Organizador'}
-            </span>
+        {/* Desktop: 3 columnas (Organiza | Título Central | Patrocina) */}
+        <div className="grid grid-cols-1 sm:grid-cols-[145px_1fr_145px] items-center gap-5">
+          <div className="hidden sm:flex justify-center">
+            <BrandLogoBadge
+              roleLabel="Organiza"
+              name={rifa.organizador || 'Organizador'}
+              logoUrl={organizerLogo}
+              fallbackIcon="organizer"
+            />
           </div>
 
           {/* Título Central */}
@@ -50,29 +89,30 @@ export function RaffleHero({ rifa, soldCount }: RaffleHeroProps) {
               <span>{formatDrawDateBanner(rifa.fecha_sorteo)}</span>
             </div>
 
-            {/* Organizador y Patrocinador compacto en móvil */}
-            <div className="mt-3 flex sm:hidden items-center justify-center gap-4 text-[11px] text-slate-200">
-              <span>
-                <strong className="text-amber-300">Organiza:</strong> {rifa.organizador}
-              </span>
-              <span>·</span>
-              <span>
-                <strong className="text-amber-300">Patrocina:</strong> {rifa.patrocinador}
-              </span>
+            {/* Móvil: ambos logos visibles lado a lado debajo de la fecha */}
+            <div className="mt-5 grid grid-cols-2 gap-4 sm:hidden pt-4 border-t border-white/15">
+              <BrandLogoBadge
+                roleLabel="Organiza"
+                name={rifa.organizador || 'Organizador'}
+                logoUrl={organizerLogo}
+                fallbackIcon="organizer"
+              />
+              <BrandLogoBadge
+                roleLabel="Patrocina"
+                name={rifa.patrocinador || 'Patrocinador'}
+                logoUrl={sponsorLogo}
+                fallbackIcon="sponsor"
+              />
             </div>
           </div>
 
-          {/* Patrocinador */}
-          <div className="hidden sm:flex flex-col items-center text-center gap-1.5">
-            <div className="w-16 h-16 rounded-2xl bg-white/10 border border-amber-300/40 flex items-center justify-center shadow-inner">
-              <Award className="w-8 h-8 text-[#F5C451]" />
-            </div>
-            <span className="text-[10px] font-bold tracking-widest uppercase text-amber-300/90">
-              Patrocina
-            </span>
-            <span className="text-xs font-semibold leading-tight text-slate-100">
-              {rifa.patrocinador || 'Patrocinador'}
-            </span>
+          <div className="hidden sm:flex justify-center">
+            <BrandLogoBadge
+              roleLabel="Patrocina"
+              name={rifa.patrocinador || 'Patrocinador'}
+              logoUrl={sponsorLogo}
+              fallbackIcon="sponsor"
+            />
           </div>
         </div>
       </div>
@@ -116,7 +156,7 @@ export function RaffleHero({ rifa, soldCount }: RaffleHeroProps) {
             {rifa.descripcion || 'Selecciona tus números de la suerte y resérvalos al instante por WhatsApp.'}
           </p>
 
-          {/* Reglas del Sorteo Lotería del Niño (igual que la imagen de referencia) */}
+          {/* Reglas del Sorteo Lotería del Niño */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl bg-slate-50 border border-slate-200/90 p-3.5">
             <div className="flex items-start gap-2.5">
               <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0B1E3D] text-[#F5C451] text-xs font-extrabold">

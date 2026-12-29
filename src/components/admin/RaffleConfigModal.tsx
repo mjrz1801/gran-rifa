@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Loader2, Save } from 'lucide-react';
 import type { Rifa, RifaConfigInput } from '../../types/database';
+import { resolveAssetUrl } from '../../lib/formatters';
 import { raffleService } from '../../services/raffleService';
 import { useToast } from '../../contexts/ToastContext';
 import { Modal } from '../common/Modal';
@@ -32,7 +33,9 @@ export function RaffleConfigModal({ open, rifa, onClose, onSaved }: RaffleConfig
   const [fechaSorteo, setFechaSorteo] = useState('2027-01-06T12:00');
   const [whatsappContacto, setWhatsappContacto] = useState('34600123456');
   const [organizador, setOrganizador] = useState('Amigos del Fútbol');
+  const [organizadorLogoUrl, setOrganizadorLogoUrl] = useState('./images/logo-organiza.png');
   const [patrocinador, setPatrocinador] = useState('Sabores del Inka');
+  const [patrocinadorLogoUrl, setPatrocinadorLogoUrl] = useState('./images/logo-patrocina.png');
   const [regla1, setRegla1] = useState('Las dos últimas cifras del primer premio');
   const [regla2, setRegla2] = useState('Las dos primeras cifras del segundo premio');
   const [saving, setSaving] = useState(false);
@@ -52,7 +55,9 @@ export function RaffleConfigModal({ open, rifa, onClose, onSaved }: RaffleConfig
       setFechaSorteo(toDatetimeLocal(rifa.fecha_sorteo));
       setWhatsappContacto(rifa.whatsapp_contacto || '');
       setOrganizador(rifa.organizador || 'Amigos del Fútbol');
+      setOrganizadorLogoUrl(rifa.organizador_logo_url || './images/logo-organiza.png');
       setPatrocinador(rifa.patrocinador || 'Sabores del Inka');
+      setPatrocinadorLogoUrl(rifa.patrocinador_logo_url || './images/logo-patrocina.png');
       setRegla1(rifa.regla_primer_premio || 'Las dos últimas cifras del primer premio');
       setRegla2(rifa.regla_segundo_premio || 'Las dos primeras cifras del segundo premio');
     } else {
@@ -68,7 +73,9 @@ export function RaffleConfigModal({ open, rifa, onClose, onSaved }: RaffleConfig
       setFechaSorteo('2027-01-06T12:00');
       setWhatsappContacto('34600123456');
       setOrganizador('Amigos del Fútbol');
+      setOrganizadorLogoUrl('./images/logo-organiza.png');
       setPatrocinador('Sabores del Inka');
+      setPatrocinadorLogoUrl('./images/logo-patrocina.png');
       setRegla1('Las dos últimas cifras del primer premio');
       setRegla2('Las dos primeras cifras del segundo premio');
     }
@@ -87,7 +94,9 @@ export function RaffleConfigModal({ open, rifa, onClose, onSaved }: RaffleConfig
       fecha_sorteo: new Date(fechaSorteo).toISOString(),
       whatsapp_contacto: whatsappContacto.trim(),
       organizador: organizador.trim(),
+      organizador_logo_url: organizadorLogoUrl.trim() || './images/logo-organiza.png',
       patrocinador: patrocinador.trim(),
+      patrocinador_logo_url: patrocinadorLogoUrl.trim() || './images/logo-patrocina.png',
       regla_primer_premio: regla1.trim(),
       regla_segundo_premio: regla2.trim(),
       activa: true,
@@ -240,7 +249,7 @@ export function RaffleConfigModal({ open, rifa, onClose, onSaved }: RaffleConfig
 
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-              Organiza
+              Organiza (Nombre)
             </label>
             <input
               type="text"
@@ -252,7 +261,7 @@ export function RaffleConfigModal({ open, rifa, onClose, onSaved }: RaffleConfig
 
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-              Patrocina
+              Patrocina (Nombre)
             </label>
             <input
               type="text"
@@ -260,6 +269,46 @@ export function RaffleConfigModal({ open, rifa, onClose, onSaved }: RaffleConfig
               onChange={(e) => setPatrocinador(e.target.value)}
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#0E1F36] focus:outline-none"
             />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+              URL Logo Organizador
+            </label>
+            <div className="flex items-center gap-2">
+              <img
+                src={resolveAssetUrl(organizadorLogoUrl || './images/logo-organiza.png')}
+                alt="Vista previa logo organizador"
+                className="w-10 h-10 rounded-lg border border-slate-200 object-contain bg-white shrink-0 p-0.5"
+              />
+              <input
+                type="text"
+                value={organizadorLogoUrl}
+                onChange={(e) => setOrganizadorLogoUrl(e.target.value)}
+                placeholder="./images/logo-organiza.png o https://..."
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-[#0E1F36] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+              URL Logo Patrocinador
+            </label>
+            <div className="flex items-center gap-2">
+              <img
+                src={resolveAssetUrl(patrocinadorLogoUrl || './images/logo-patrocina.png')}
+                alt="Vista previa logo patrocinador"
+                className="w-10 h-10 rounded-lg border border-slate-200 object-contain bg-white shrink-0 p-0.5"
+              />
+              <input
+                type="text"
+                value={patrocinadorLogoUrl}
+                onChange={(e) => setPatrocinadorLogoUrl(e.target.value)}
+                placeholder="./images/logo-patrocina.png o https://..."
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-[#0E1F36] focus:outline-none"
+              />
+            </div>
           </div>
 
           <div>
