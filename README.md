@@ -8,10 +8,10 @@ Aplicación web full-stack moderna, responsiva y lista para producción para la 
 RIFAS/
 ├── .github/workflows/deploy.yml       # CI/CD automático (tests + build + GitHub Pages)
 ├── config/deployment.json             # Registro centralizado de URLs, DB y despliegue
-├── docs/                              # Documentación técnica, manual y referencias visuales
-│   ├── ARQUITECTURA.md
-│   ├── MANUAL_USUARIO.md
-│   ├── GUIA_DESPLIEGUE_SUPABASE.md
+├── docs/                              # Documentación en formato Word (.docx) y referencias visuales
+│   ├── 01_Arquitectura_y_Base_de_Datos.docx
+│   ├── 02_Manual_de_Usuario_y_CRM.docx
+│   ├── 03_Guia_Despliegue_y_Configuracion.docx
 │   └── referencias/
 ├── public/images/                     # Arte de premios y soporte SPA (404.html)
 ├── src/
