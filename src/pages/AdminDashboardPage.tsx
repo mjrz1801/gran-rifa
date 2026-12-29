@@ -418,6 +418,7 @@ export function AdminDashboardPage() {
                   await loadDashboard(true);
                   setActiveTab('dashboard');
                 }}
+                onCancel={() => setActiveTab('dashboard')}
               />
             )}
 

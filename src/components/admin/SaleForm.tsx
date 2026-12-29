@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Grid3X3, Shuffle, Check, Loader2, Search, UserPlus } from 'lucide-react';
+import { Grid3X3, Shuffle, Check, Loader2, Search, UserPlus, X } from 'lucide-react';
 import type { EstadoPago, ModoAsignacion, Rifa } from '../../types/database';
 import { formatCurrency, formatTicketNumber } from '../../lib/formatters';
 import { raffleService } from '../../services/raffleService';
@@ -9,9 +9,10 @@ interface SaleFormProps {
   rifa: Rifa;
   soldNumbers: number[];
   onSaleCreated: () => Promise<void>;
+  onCancel?: () => void;
 }
 
-export function SaleForm({ rifa, soldNumbers, onSaleCreated }: SaleFormProps) {
+export function SaleForm({ rifa, soldNumbers, onSaleCreated, onCancel }: SaleFormProps) {
   const [nombre, setNombre] = useState('');
   const [telefono, setTelefono] = useState('');
   const [estadoPago, setEstadoPago] = useState<EstadoPago>('pagado');
@@ -121,6 +122,16 @@ export function SaleForm({ rifa, soldNumbers, onSaleCreated }: SaleFormProps) {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleCancel = () => {
+    setNombre('');
+    setTelefono('');
+    setSelectedNumbers([]);
+    setRandomQty(1);
+    setNotas('');
+    setGridFilter('');
+    onCancel?.();
   };
 
   return (
@@ -359,23 +370,36 @@ export function SaleForm({ rifa, soldNumbers, onSaleCreated }: SaleFormProps) {
             </p>
           </div>
 
-          <button
-            type="submit"
-            disabled={submitting || effectiveQty <= 0 || availableCount === 0}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#F5C451] hover:bg-amber-300 disabled:opacity-50 disabled:cursor-not-allowed text-[#0E1F36] font-extrabold px-6 py-3 text-sm shadow-lg transition-all cursor-pointer"
-          >
-            {submitting ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Guardando venta...</span>
-              </>
-            ) : (
-              <>
-                <Check className="w-4 h-4 stroke-[3]" />
-                <span>Confirmar y Registrar Venta</span>
-              </>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {onCancel && (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleCancel}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/10 hover:bg-white/20 disabled:opacity-50 text-white font-bold px-5 py-3 text-sm transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+                <span>Cancelar</span>
+              </button>
             )}
-          </button>
+            <button
+              type="submit"
+              disabled={submitting || effectiveQty <= 0 || availableCount === 0}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#F5C451] hover:bg-amber-300 disabled:opacity-50 disabled:cursor-not-allowed text-[#0E1F36] font-extrabold px-6 py-3 text-sm shadow-lg transition-all cursor-pointer"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Guardando venta...</span>
+                </>
+              ) : (
+                <>
+                  <Check className="w-4 h-4 stroke-[3]" />
+                  <span>Confirmar y Registrar Venta</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </form>
