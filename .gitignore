@@ -5,6 +5,7 @@ dist-ssr
 .env
 .env.local
 .env.production
+config/credentials.local.json
 coverage
 .DS_Store
 Thumbs.db

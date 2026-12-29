@@ -1,13 +1,13 @@
 -- ============================================================================
 -- GRAN RIFA · LOTERÍA DEL NIÑO — ESQUEMA SUPABASE (PostgreSQL + RLS + RPC)
 -- ============================================================================
--- Ejecuta este archivo completo en el SQL Editor de tu proyecto Supabase.
 -- Garantiza:
 --   1. Integridad referencial y restricción UNIQUE (rifa_id, numero).
---   2. Row Level Security (RLS) estricta: visitantes anónimos SOLO leen rifas
---      y números ocupados; NUNCA tienen acceso a nombres ni teléfonos en ventas.
---   3. Funciones RPC atómicas (con bloqueo FOR UPDATE) para ventas manuales,
---      ventas aleatorias, carga de datos de prueba y registro del sorteo oficial.
+--   2. Row Level Security (RLS) + privilegios GRANT/REVOKE estrictos:
+--      visitantes anónimos SOLO leen rifas y números ocupados; NUNCA tienen
+--      acceso a nombres ni teléfonos en ventas ni a sorteos internos.
+--   3. Funciones RPC SECURITY INVOKER con search_path fijo y bloqueo FOR UPDATE
+--      para ventas manuales, ventas aleatorias y carga de datos de prueba.
 -- ============================================================================
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
@@ -89,11 +89,14 @@ CREATE TABLE IF NOT EXISTS public.sorteos (
 );
 
 CREATE INDEX IF NOT EXISTS idx_sorteos_rifa_id ON public.sorteos(rifa_id);
+CREATE INDEX IF NOT EXISTS idx_sorteos_ganador_1_venta_id ON public.sorteos(ganador_1_venta_id);
+CREATE INDEX IF NOT EXISTS idx_sorteos_ganador_2_venta_id ON public.sorteos(ganador_2_venta_id);
 
--- Trigger para mantener updated_at en rifas
+-- Trigger para mantener updated_at en rifas (con search_path seguro)
 CREATE OR REPLACE FUNCTION public.set_updated_at()
 RETURNS trigger
 LANGUAGE plpgsql
+SET search_path = ''
 AS $$
 BEGIN
   NEW.updated_at = now();
@@ -108,12 +111,27 @@ FOR EACH ROW
 EXECUTE FUNCTION public.set_updated_at();
 
 -- ============================================================================
--- 5. SEGURIDAD: ROW LEVEL SECURITY (RLS)
+-- 5. PRIVILEGIOS Y ROW LEVEL SECURITY (RLS)
 -- ============================================================================
 ALTER TABLE public.rifas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ventas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.numeros_vendidos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sorteos ENABLE ROW LEVEL SECURITY;
+
+-- Privilegios explícitos de menor privilegio para Data API
+REVOKE ALL ON public.rifas FROM anon, authenticated;
+REVOKE ALL ON public.numeros_vendidos FROM anon, authenticated;
+REVOKE ALL ON public.ventas FROM anon, authenticated;
+REVOKE ALL ON public.sorteos FROM anon, authenticated;
+
+GRANT SELECT ON public.rifas TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.rifas TO authenticated;
+
+GRANT SELECT ON public.numeros_vendidos TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.numeros_vendidos TO authenticated;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.ventas TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.sorteos TO authenticated;
 
 -- Limpiar políticas previas para idempotencia
 DROP POLICY IF EXISTS "rifas_select_public" ON public.rifas;
@@ -127,9 +145,18 @@ DROP POLICY IF EXISTS "numeros_vendidos_update_admin" ON public.numeros_vendidos
 DROP POLICY IF EXISTS "numeros_vendidos_delete_admin" ON public.numeros_vendidos;
 
 DROP POLICY IF EXISTS "ventas_all_admin" ON public.ventas;
-DROP POLICY IF EXISTS "sorteos_all_admin" ON public.sorteos;
+DROP POLICY IF EXISTS "ventas_select_admin" ON public.ventas;
+DROP POLICY IF EXISTS "ventas_insert_admin" ON public.ventas;
+DROP POLICY IF EXISTS "ventas_update_admin" ON public.ventas;
+DROP POLICY IF EXISTS "ventas_delete_admin" ON public.ventas;
 
--- RIFAS: Lectura pública, escritura solo administradores autenticados
+DROP POLICY IF EXISTS "sorteos_all_admin" ON public.sorteos;
+DROP POLICY IF EXISTS "sorteos_select_admin" ON public.sorteos;
+DROP POLICY IF EXISTS "sorteos_insert_admin" ON public.sorteos;
+DROP POLICY IF EXISTS "sorteos_update_admin" ON public.sorteos;
+DROP POLICY IF EXISTS "sorteos_delete_admin" ON public.sorteos;
+
+-- RIFAS: Lectura pública, escritura solo administradores autenticados no anónimos
 CREATE POLICY "rifas_select_public"
   ON public.rifas
   FOR SELECT
@@ -140,23 +167,34 @@ CREATE POLICY "rifas_insert_admin"
   ON public.rifas
   FOR INSERT
   TO authenticated
-  WITH CHECK (true);
+  WITH CHECK (
+    (SELECT auth.uid()) IS NOT NULL
+    AND COALESCE(((SELECT auth.jwt()) ->> 'is_anonymous')::boolean, false) = false
+  );
 
 CREATE POLICY "rifas_update_admin"
   ON public.rifas
   FOR UPDATE
   TO authenticated
-  USING (true)
-  WITH CHECK (true);
+  USING (
+    (SELECT auth.uid()) IS NOT NULL
+    AND COALESCE(((SELECT auth.jwt()) ->> 'is_anonymous')::boolean, false) = false
+  )
+  WITH CHECK (
+    (SELECT auth.uid()) IS NOT NULL
+    AND COALESCE(((SELECT auth.jwt()) ->> 'is_anonymous')::boolean, false) = false
+  );
 
 CREATE POLICY "rifas_delete_admin"
   ON public.rifas
   FOR DELETE
   TO authenticated
-  USING (true);
+  USING (
+    (SELECT auth.uid()) IS NOT NULL
+    AND COALESCE(((SELECT auth.jwt()) ->> 'is_anonymous')::boolean, false) = false
+  );
 
--- NUMEROS_VENDIDOS: Lectura pública (solo números ocupados, sin datos personales),
--- escritura solo administradores autenticados
+-- NUMEROS_VENDIDOS: Lectura pública (solo números ocupados, nunca datos de comprador)
 CREATE POLICY "numeros_vendidos_select_public"
   ON public.numeros_vendidos
   FOR SELECT
@@ -167,40 +205,117 @@ CREATE POLICY "numeros_vendidos_insert_admin"
   ON public.numeros_vendidos
   FOR INSERT
   TO authenticated
-  WITH CHECK (true);
+  WITH CHECK (
+    (SELECT auth.uid()) IS NOT NULL
+    AND COALESCE(((SELECT auth.jwt()) ->> 'is_anonymous')::boolean, false) = false
+  );
 
 CREATE POLICY "numeros_vendidos_update_admin"
   ON public.numeros_vendidos
   FOR UPDATE
   TO authenticated
-  USING (true)
-  WITH CHECK (true);
+  USING (
+    (SELECT auth.uid()) IS NOT NULL
+    AND COALESCE(((SELECT auth.jwt()) ->> 'is_anonymous')::boolean, false) = false
+  )
+  WITH CHECK (
+    (SELECT auth.uid()) IS NOT NULL
+    AND COALESCE(((SELECT auth.jwt()) ->> 'is_anonymous')::boolean, false) = false
+  );
 
 CREATE POLICY "numeros_vendidos_delete_admin"
   ON public.numeros_vendidos
   FOR DELETE
   TO authenticated
-  USING (true);
+  USING (
+    (SELECT auth.uid()) IS NOT NULL
+    AND COALESCE(((SELECT auth.jwt()) ->> 'is_anonymous')::boolean, false) = false
+  );
 
--- VENTAS: Acceso TOTALMENTE RESTRINGIDO a administradores autenticados.
--- Ningún visitante público (anon) puede consultar nombres ni teléfonos.
-CREATE POLICY "ventas_all_admin"
+-- VENTAS: Acceso TOTALMENTE RESTRINGIDO a administradores autenticados
+CREATE POLICY "ventas_select_admin"
   ON public.ventas
-  FOR ALL
+  FOR SELECT
   TO authenticated
-  USING (true)
-  WITH CHECK (true);
+  USING (
+    (SELECT auth.uid()) IS NOT NULL
+    AND COALESCE(((SELECT auth.jwt()) ->> 'is_anonymous')::boolean, false) = false
+  );
 
--- SORTEOS: Gestión exclusiva de administradores autenticados.
-CREATE POLICY "sorteos_all_admin"
-  ON public.sorteos
-  FOR ALL
+CREATE POLICY "ventas_insert_admin"
+  ON public.ventas
+  FOR INSERT
   TO authenticated
-  USING (true)
-  WITH CHECK (true);
+  WITH CHECK (
+    (SELECT auth.uid()) IS NOT NULL
+    AND COALESCE(((SELECT auth.jwt()) ->> 'is_anonymous')::boolean, false) = false
+  );
+
+CREATE POLICY "ventas_update_admin"
+  ON public.ventas
+  FOR UPDATE
+  TO authenticated
+  USING (
+    (SELECT auth.uid()) IS NOT NULL
+    AND COALESCE(((SELECT auth.jwt()) ->> 'is_anonymous')::boolean, false) = false
+  )
+  WITH CHECK (
+    (SELECT auth.uid()) IS NOT NULL
+    AND COALESCE(((SELECT auth.jwt()) ->> 'is_anonymous')::boolean, false) = false
+  );
+
+CREATE POLICY "ventas_delete_admin"
+  ON public.ventas
+  FOR DELETE
+  TO authenticated
+  USING (
+    (SELECT auth.uid()) IS NOT NULL
+    AND COALESCE(((SELECT auth.jwt()) ->> 'is_anonymous')::boolean, false) = false
+  );
+
+-- SORTEOS: Gestión exclusiva de administradores autenticados
+CREATE POLICY "sorteos_select_admin"
+  ON public.sorteos
+  FOR SELECT
+  TO authenticated
+  USING (
+    (SELECT auth.uid()) IS NOT NULL
+    AND COALESCE(((SELECT auth.jwt()) ->> 'is_anonymous')::boolean, false) = false
+  );
+
+CREATE POLICY "sorteos_insert_admin"
+  ON public.sorteos
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    (SELECT auth.uid()) IS NOT NULL
+    AND COALESCE(((SELECT auth.jwt()) ->> 'is_anonymous')::boolean, false) = false
+  );
+
+CREATE POLICY "sorteos_update_admin"
+  ON public.sorteos
+  FOR UPDATE
+  TO authenticated
+  USING (
+    (SELECT auth.uid()) IS NOT NULL
+    AND COALESCE(((SELECT auth.jwt()) ->> 'is_anonymous')::boolean, false) = false
+  )
+  WITH CHECK (
+    (SELECT auth.uid()) IS NOT NULL
+    AND COALESCE(((SELECT auth.jwt()) ->> 'is_anonymous')::boolean, false) = false
+  );
+
+CREATE POLICY "sorteos_delete_admin"
+  ON public.sorteos
+  FOR DELETE
+  TO authenticated
+  USING (
+    (SELECT auth.uid()) IS NOT NULL
+    AND COALESCE(((SELECT auth.jwt()) ->> 'is_anonymous')::boolean, false) = false
+  );
 
 -- ============================================================================
--- 6. FUNCIONES RPC ATÓMICAS (TRANSACCIONALES Y A PRUEBA DE DUPLICADOS)
+-- 6. FUNCIONES RPC ATÓMICAS (TRANSACCIONALES, SECURITY INVOKER, search_path='')
 -- ============================================================================
 
 -- 6.1 Registrar Venta Manual
@@ -215,6 +330,7 @@ CREATE OR REPLACE FUNCTION public.registrar_venta_manual(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY INVOKER
+SET search_path = ''
 AS $$
 DECLARE
   v_rifa public.rifas%ROWTYPE;
@@ -225,11 +341,10 @@ DECLARE
   v_num integer;
   v_ocupados integer[];
 BEGIN
-  IF auth.uid() IS NULL THEN
+  IF (SELECT auth.uid()) IS NULL THEN
     RAISE EXCEPTION 'Acceso denegado: se requiere autenticación de administrador.';
   END IF;
 
-  -- Bloqueo pesimista sobre la rifa para evitar condiciones de carrera
   SELECT * INTO v_rifa
   FROM public.rifas
   WHERE id = p_rifa_id
@@ -239,7 +354,6 @@ BEGIN
     RAISE EXCEPTION 'Rifa no encontrada.';
   END IF;
 
-  -- Deduplicar y ordenar los números recibidos
   SELECT array_agg(DISTINCT n ORDER BY n)
   INTO v_unique_numeros
   FROM unnest(p_numeros) AS n;
@@ -249,14 +363,12 @@ BEGIN
     RAISE EXCEPTION 'Debes seleccionar al menos un número válido.';
   END IF;
 
-  -- Validar rango 0 .. total_numeros - 1
   FOREACH v_num IN ARRAY v_unique_numeros LOOP
     IF v_num < 0 OR v_num >= v_rifa.total_numeros THEN
       RAISE EXCEPTION 'El número % está fuera del rango permitido (0 a %).', v_num, v_rifa.total_numeros - 1;
     END IF;
   END LOOP;
 
-  -- Verificar si alguno ya está vendido
   SELECT array_agg(numero ORDER BY numero)
   INTO v_ocupados
   FROM public.numeros_vendidos
@@ -302,6 +414,7 @@ CREATE OR REPLACE FUNCTION public.registrar_venta_aleatoria(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY INVOKER
+SET search_path = ''
 AS $$
 DECLARE
   v_rifa public.rifas%ROWTYPE;
@@ -310,7 +423,7 @@ DECLARE
   v_monto numeric(10, 2);
   v_venta_id uuid;
 BEGIN
-  IF auth.uid() IS NULL THEN
+  IF (SELECT auth.uid()) IS NULL THEN
     RAISE EXCEPTION 'Acceso denegado: se requiere autenticación de administrador.';
   END IF;
 
@@ -378,6 +491,7 @@ CREATE OR REPLACE FUNCTION public.cargar_datos_prueba()
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY INVOKER
+SET search_path = ''
 AS $$
 DECLARE
   v_count integer;
@@ -386,7 +500,7 @@ DECLARE
   v_sale2 jsonb;
   v_sale3 jsonb;
 BEGIN
-  IF auth.uid() IS NULL THEN
+  IF (SELECT auth.uid()) IS NULL THEN
     RAISE EXCEPTION 'Acceso denegado: se requiere autenticación de administrador.';
   END IF;
 
@@ -465,3 +579,12 @@ BEGIN
   );
 END;
 $$;
+
+REVOKE EXECUTE ON FUNCTION public.registrar_venta_manual(uuid, text, text, integer[], text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.registrar_venta_manual(uuid, text, text, integer[], text, text) TO authenticated;
+
+REVOKE EXECUTE ON FUNCTION public.registrar_venta_aleatoria(uuid, text, text, integer, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.registrar_venta_aleatoria(uuid, text, text, integer, text, text) TO authenticated;
+
+REVOKE EXECUTE ON FUNCTION public.cargar_datos_prueba() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.cargar_datos_prueba() TO authenticated;

@@ -7,6 +7,7 @@
   },
   "hosting": {
     "provider": "GitHub Pages (GitHub Actions CI/CD)",
+    "status": "published_live_supabase",
     "publicUrl": "https://mjrz1801.github.io/gran-rifa/",
     "loginUrl": "https://mjrz1801.github.io/gran-rifa/login",
     "adminUrl": "https://mjrz1801.github.io/gran-rifa/admin",
@@ -16,13 +17,17 @@
   },
   "database": {
     "provider": "Supabase (PostgreSQL + Supabase Auth + RLS)",
-    "status": "pending_supabase_connection_demo_mode_active",
+    "status": "ACTIVE_HEALTHY",
+    "organizationId": "wxukvzvoujnkazuxndhg",
+    "organizationName": "organizacion Mauricio",
+    "projectRef": "nzrwojwsscrollkqxdbz",
+    "projectName": "gran-rifa",
+    "region": "us-east-1",
+    "apiUrl": "https://nzrwojwsscrollkqxdbz.supabase.co",
+    "publishableKey": "sb_publishable_ynUb5JfDr_sa_y6KAoMpTA_KDZYHke8",
+    "dashboardUrl": "https://supabase.com/dashboard/project/nzrwojwsscrollkqxdbz",
     "schemaFile": "supabase/migrations/001_initial_schema.sql",
     "seedFile": "supabase/seed.sql",
-    "requiredEnvVars": [
-      "VITE_SUPABASE_URL",
-      "VITE_SUPABASE_ANON_KEY"
-    ],
     "tables": [
       "public.rifas",
       "public.ventas",
@@ -36,9 +41,9 @@
     ]
   },
   "adminAccess": {
-    "mode": "Demo Local (hasta conectar variables de Supabase en GitHub Actions)",
+    "mode": "Supabase Auth (Producción Live)",
+    "authUserId": "1f68986a-6638-4c7e-950f-576c503eb4bf",
     "email": "mjrz1801@gmail.com",
-    "password": "RifaAdmin2027!",
-    "note": "Al conectar tu proyecto Supabase y registrar este mismo usuario en Supabase Auth, el CRM usará autenticación real de Supabase automáticamente."
+    "credentialsFile": "config/credentials.local.json (archivo local excluido de git por seguridad)"
   }
 }
