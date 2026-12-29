@@ -169,4 +169,43 @@ describe('Servicio de Rifas — Integridad, Ventas Manuales/Aleatorias y Liberac
     const created = after.ventas.find((v) => v.id === saleNoPhone.ventaId);
     expect(created?.telefono).toBe('');
   });
+
+  it('permite editar una venta agregando/quitando números, recalcula el monto y bloquea colisiones con otros compradores', async () => {
+    await raffleService.seedSampleData();
+    const before = await raffleService.getAdminDashboard();
+    const mario = before.ventas.find((v) => v.nombre_comprador === 'Mario')!;
+    const otherSale = before.ventas.find((v) => v.id !== mario.id)!;
+    const otherNumber = otherSale.numeros[0];
+
+    // Intentar robar un número de otro comprador debe fallar
+    await expect(
+      raffleService.updateSaleDetails(mario.id, {
+        nombre_comprador: 'Mario',
+        telefono: '',
+        numeros: [...mario.numeros, otherNumber],
+        estado_pago: 'pagado',
+      })
+    ).rejects.toThrow(/otro comprador/i);
+
+    // Buscar un número libre para añadir a Mario y quitarle el número 4
+    const soldSet = new Set(before.soldNumbers);
+    let freeNum = 0;
+    while (soldSet.has(freeNum)) freeNum++;
+
+    const updatedNumbers = [...mario.numeros.filter((n) => n !== 4), freeNum, freeNum + 1].filter(
+      (n) => !soldSet.has(n) || mario.numeros.includes(n)
+    );
+
+    const res = await raffleService.updateSaleDetails(mario.id, {
+      nombre_comprador: 'Mario Actualizado',
+      telefono: '',
+      numeros: updatedNumbers,
+      estado_pago: 'pagado',
+    });
+
+    expect(res.montoTotal).toBe(updatedNumbers.length * before.activeRifa!.precio_boleto);
+    const after = await raffleService.getAdminDashboard();
+    expect(after.soldNumbers.includes(4)).toBe(false);
+    expect(after.soldNumbers.includes(freeNum)).toBe(true);
+  });
 });

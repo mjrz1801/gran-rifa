@@ -500,33 +500,91 @@ export const raffleService = {
   },
 
   /**
-   * Actualiza los datos editables de una venta (comprador, teléfono opcional, estado de pago, notas).
+   * Actualiza los datos y los números asignados de una venta de forma atómica,
+   * recalculando automáticamente cantidad_numeros y monto_total.
    */
   async updateSaleDetails(
     ventaId: string,
-    patch: { nombre_comprador: string; telefono: string; estado_pago: EstadoPago; notas?: string | null }
-  ): Promise<void> {
+    patch: {
+      nombre_comprador: string;
+      telefono: string;
+      numeros: number[];
+      estado_pago: EstadoPago;
+      notas?: string | null;
+    }
+  ): Promise<{ ventaId: string; numeros: number[]; montoTotal: number }> {
     const nombre = patch.nombre_comprador.trim();
-    if (!nombre) throw new Error('El nombre del comprador es obligatorio.');
+    const telefono = (patch.telefono ?? '').trim();
+    const uniqueNumbers = Array.from(new Set(patch.numeros)).sort((a, b) => a - b);
 
-    const payload = {
-      nombre_comprador: nombre,
-      telefono: patch.telefono.trim(),
-      estado_pago: patch.estado_pago,
-      notas: patch.notas?.trim() || null,
-    };
+    if (!nombre) throw new Error('El nombre del comprador es obligatorio.');
+    if (uniqueNumbers.length === 0) {
+      throw new Error(
+        'La venta debe conservar al menos un número. Si deseas liberar todos, usa Liberar o Eliminar.'
+      );
+    }
 
     if (supabase) {
-      const { error } = await supabase.from('ventas').update(payload).eq('id', ventaId);
+      const { data, error } = await supabase.rpc('actualizar_venta_completa', {
+        p_venta_id: ventaId,
+        p_nombre_comprador: nombre,
+        p_telefono: telefono,
+        p_numeros: uniqueNumbers,
+        p_estado_pago: patch.estado_pago,
+        p_notas: patch.notas?.trim() || null,
+      });
       if (error) throw new Error(error.message);
-      return;
+      return {
+        ventaId: data.venta_id as string,
+        numeros: (data.numeros as number[]).map(Number),
+        montoTotal: Number(data.monto_total),
+      };
     }
 
     const store = loadLocalStore();
     const sale = store.ventas.find((v) => v.id === ventaId);
     if (!sale) throw new Error('Venta no encontrada.');
-    Object.assign(sale, payload);
+    const rifa = store.rifas.find((r) => r.id === sale.rifa_id);
+    if (!rifa) throw new Error('Rifa asociada no encontrada.');
+
+    for (const num of uniqueNumbers) {
+      if (!Number.isInteger(num) || num < 0 || num >= rifa.total_numeros) {
+        throw new Error(`El número ${num} está fuera del rango permitido (0 a ${rifa.total_numeros - 1}).`);
+      }
+    }
+
+    const otherSoldSet = new Set(
+      store.numeros_vendidos
+        .filter((n) => n.rifa_id === sale.rifa_id && n.venta_id !== ventaId)
+        .map((n) => n.numero)
+    );
+    const conflicts = uniqueNumbers.filter((n) => otherSoldSet.has(n));
+    if (conflicts.length > 0) {
+      throw new Error(`Los siguientes números ya pertenecen a otro comprador: ${conflicts.join(', ')}`);
+    }
+
+    const now = new Date().toISOString();
+    store.numeros_vendidos = store.numeros_vendidos.filter((n) => n.venta_id !== ventaId);
+    uniqueNumbers.forEach((numero) => {
+      store.numeros_vendidos.push({
+        id: createId(),
+        rifa_id: sale.rifa_id,
+        venta_id: ventaId,
+        numero,
+        created_at: now,
+      });
+    });
+
+    const montoTotal = Number((uniqueNumbers.length * rifa.precio_boleto).toFixed(2));
+    sale.nombre_comprador = nombre;
+    sale.telefono = telefono;
+    sale.cantidad_numeros = uniqueNumbers.length;
+    sale.monto_total = montoTotal;
+    sale.estado_pago = patch.estado_pago;
+    sale.notas = patch.notas?.trim() || null;
+
     saveLocalStore(store);
+    return { ventaId, numeros: uniqueNumbers, montoTotal };
   },
 
   /**

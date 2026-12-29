@@ -33,6 +33,7 @@ import { SalesTable } from '../components/admin/SalesTable';
 import { ReceiptModal } from '../components/admin/ReceiptModal';
 import { RaffleConfigModal } from '../components/admin/RaffleConfigModal';
 import { LoteriaNinoDraw } from '../components/admin/LoteriaNinoDraw';
+import { EditSaleModal } from '../components/admin/EditSaleModal';
 
 type AdminTab = 'dashboard' | 'nueva_venta' | 'sorteo';
 
@@ -65,13 +66,8 @@ export function AdminDashboardPage() {
   } | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  // Modal de editar venta (comprador, teléfono opcional, estado, notas)
+  // Modal de editar venta (comprador, teléfono opcional, números, monto, estado, notas)
   const [editTarget, setEditTarget] = useState<VentaConNumeros | null>(null);
-  const [editNombre, setEditNombre] = useState('');
-  const [editTelefono, setEditTelefono] = useState('');
-  const [editEstado, setEditEstado] = useState<EstadoPago>('sin_confirmar');
-  const [editNotas, setEditNotas] = useState('');
-  const [savingEdit, setSavingEdit] = useState(false);
 
   const [seeding, setSeeding] = useState(false);
 
@@ -127,31 +123,6 @@ export function AdminDashboardPage() {
 
   const openEditModal = (venta: VentaConNumeros) => {
     setEditTarget(venta);
-    setEditNombre(venta.nombre_comprador);
-    setEditTelefono(venta.telefono || '');
-    setEditEstado(venta.estado_pago);
-    setEditNotas(venta.notas || '');
-  };
-
-  const handleSaveEdit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!editTarget) return;
-    try {
-      setSavingEdit(true);
-      await raffleService.updateSaleDetails(editTarget.id, {
-        nombre_comprador: editNombre,
-        telefono: editTelefono,
-        estado_pago: editEstado,
-        notas: editNotas,
-      });
-      showToast(`Datos actualizados para ${editNombre.trim()}.`, 'success');
-      setEditTarget(null);
-      await loadDashboard(true);
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'No se pudo actualizar la venta.', 'error');
-    } finally {
-      setSavingEdit(false);
-    }
   };
 
   const handleSeedData = async () => {
@@ -479,89 +450,16 @@ export function AdminDashboardPage() {
         />
       )}
 
-      {/* Modal Editar Comprador / Venta */}
-      <Modal
-        open={Boolean(editTarget)}
-        onClose={() => !savingEdit && setEditTarget(null)}
-        title="Editar Venta"
-        subtitle="Actualiza el nombre del comprador, teléfono opcional, estado de pago o notas."
-      >
-        {editTarget && (
-          <form onSubmit={handleSaveEdit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                Nombre del comprador *
-              </label>
-              <input
-                type="text"
-                required
-                value={editNombre}
-                onChange={(e) => setEditNombre(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#0E1F36] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                Teléfono / WhatsApp (opcional)
-              </label>
-              <input
-                type="tel"
-                value={editTelefono}
-                onChange={(e) => setEditTelefono(e.target.value)}
-                placeholder="Dejar vacío si no se dispone"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#0E1F36] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                Estado de pago
-              </label>
-              <select
-                value={editEstado}
-                onChange={(e) => setEditEstado(e.target.value as EstadoPago)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-[#0E1F36] focus:outline-none"
-              >
-                <option value="pagado">Pagado</option>
-                <option value="sin_confirmar">Sin confirmar</option>
-                <option value="pendiente_pago">Pendiente de pago</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                Notas internas
-              </label>
-              <input
-                type="text"
-                value={editNotas}
-                onChange={(e) => setEditNotas(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-[#0E1F36] focus:outline-none"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2.5 pt-2 border-t border-slate-200">
-              <button
-                type="button"
-                disabled={savingEdit}
-                onClick={() => setEditTarget(null)}
-                className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                disabled={savingEdit}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#0E1F36] hover:bg-[#19355c] text-[#F5C451] font-bold px-4 py-2 text-sm cursor-pointer disabled:opacity-60"
-              >
-                {savingEdit ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                <span>Guardar Cambios</span>
-              </button>
-            </div>
-          </form>
-        )}
-      </Modal>
+      {/* Modal Editar Comprador, Números Comprados y Monto */}
+      {activeRifa && (
+        <EditSaleModal
+          rifa={activeRifa}
+          venta={editTarget}
+          allSoldNumbers={soldNumbers}
+          onClose={() => setEditTarget(null)}
+          onSaved={() => loadDashboard(true)}
+        />
+      )}
 
       {/* Modal Confirmación de Liberar Venta Pendiente / Eliminar Venta */}
       <Modal
