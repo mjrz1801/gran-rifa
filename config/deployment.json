@@ -1,0 +1,44 @@
+{
+  "project": {
+    "name": "Gran Rifa · Lotería del Niño",
+    "repository": "https://github.com/mjrz1801/gran-rifa",
+    "branch": "main",
+    "localWorkspace": "d:/AUTOMATIZACIONES/RIFAS"
+  },
+  "hosting": {
+    "provider": "GitHub Pages (GitHub Actions CI/CD)",
+    "publicUrl": "https://mjrz1801.github.io/gran-rifa/",
+    "loginUrl": "https://mjrz1801.github.io/gran-rifa/login",
+    "adminUrl": "https://mjrz1801.github.io/gran-rifa/admin",
+    "basePath": "/gran-rifa/",
+    "workflow": ".github/workflows/deploy.yml",
+    "spaFallback": "public/404.html"
+  },
+  "database": {
+    "provider": "Supabase (PostgreSQL + Supabase Auth + RLS)",
+    "status": "pending_supabase_connection_demo_mode_active",
+    "schemaFile": "supabase/migrations/001_initial_schema.sql",
+    "seedFile": "supabase/seed.sql",
+    "requiredEnvVars": [
+      "VITE_SUPABASE_URL",
+      "VITE_SUPABASE_ANON_KEY"
+    ],
+    "tables": [
+      "public.rifas",
+      "public.ventas",
+      "public.numeros_vendidos",
+      "public.sorteos"
+    ],
+    "rpcFunctions": [
+      "public.registrar_venta_manual",
+      "public.registrar_venta_aleatoria",
+      "public.cargar_datos_prueba"
+    ]
+  },
+  "adminAccess": {
+    "mode": "Demo Local (hasta conectar variables de Supabase en GitHub Actions)",
+    "email": "mjrz1801@gmail.com",
+    "password": "RifaAdmin2027!",
+    "note": "Al conectar tu proyecto Supabase y registrar este mismo usuario en Supabase Auth, el CRM usará autenticación real de Supabase automáticamente."
+  }
+}

@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  .font-poster {
+    font-family: 'Oswald', 'Inter', sans-serif;
+  }
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes floatUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Pastel row palette inspired directly by the Lotería del Niño reference board */
+.tile-row-0 {
+  background-color: #fef0b8;
+  border-color: #e6cf7a;
+}
+.tile-row-1 {
+  background-color: #dcefeb;
+  border-color: #a9d3cb;
+}
+.tile-row-2 {
+  background-color: #fdd7a0;
+  border-color: #e8b36b;
+}
+.tile-row-3 {
+  background-color: #eeddf7;
+  border-color: #cfb0e3;
+}
+.tile-row-4 {
+  background-color: #d8e5fa;
+  border-color: #a8c0ea;
+}
+
+.navy-poster-bg {
+  background: radial-gradient(circle at 50% 0%, #153466 0%, #0a1e3f 60%, #06132b 100%);
+}
