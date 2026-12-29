@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Database,
@@ -6,11 +6,14 @@ import {
   LayoutDashboard,
   Loader2,
   LogOut,
+  MessageCircle,
   PlusCircle,
   RefreshCw,
+  Save,
   Settings,
   Trash2,
   Trophy,
+  Unlock,
   UserPlus,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -50,8 +53,26 @@ export function AdminDashboardPage() {
 
   const [configOpen, setConfigOpen] = useState(false);
   const [inspectSale, setInspectSale] = useState<VentaConNumeros | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<VentaConNumeros | null>(null);
+
+  // Configuración rápida de WhatsApp de reservas en BD
+  const [whatsappInput, setWhatsappInput] = useState('');
+  const [savingWhatsapp, setSavingWhatsapp] = useState(false);
+
+  // Modal de liberar venta pendiente o eliminar venta
+  const [deleteTarget, setDeleteTarget] = useState<{
+    venta: VentaConNumeros;
+    mode: 'release_pending' | 'delete';
+  } | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  // Modal de editar venta (comprador, teléfono opcional, estado, notas)
+  const [editTarget, setEditTarget] = useState<VentaConNumeros | null>(null);
+  const [editNombre, setEditNombre] = useState('');
+  const [editTelefono, setEditTelefono] = useState('');
+  const [editEstado, setEditEstado] = useState<EstadoPago>('sin_confirmar');
+  const [editNotas, setEditNotas] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+
   const [seeding, setSeeding] = useState(false);
 
   const loadDashboard = useCallback(
@@ -61,6 +82,7 @@ export function AdminDashboardPage() {
         else setRefreshing(true);
         const result = await raffleService.getAdminDashboard();
         setData(result);
+        setWhatsappInput(result.activeRifa?.whatsapp_contacto ?? '');
       } catch (err) {
         showToast(
           err instanceof Error ? err.message : 'Error al cargar el panel administrativo.',
@@ -88,6 +110,50 @@ export function AdminDashboardPage() {
     [activeRifa, soldNumbers.length, ventas]
   );
 
+  const handleSaveWhatsApp = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!activeRifa) return;
+    try {
+      setSavingWhatsapp(true);
+      await raffleService.updateWhatsAppContacto(activeRifa.id, whatsappInput);
+      showToast('Número de WhatsApp de reservas actualizado en base de datos.', 'success');
+      await loadDashboard(true);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'No se pudo actualizar el WhatsApp.', 'error');
+    } finally {
+      setSavingWhatsapp(false);
+    }
+  };
+
+  const openEditModal = (venta: VentaConNumeros) => {
+    setEditTarget(venta);
+    setEditNombre(venta.nombre_comprador);
+    setEditTelefono(venta.telefono || '');
+    setEditEstado(venta.estado_pago);
+    setEditNotas(venta.notas || '');
+  };
+
+  const handleSaveEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editTarget) return;
+    try {
+      setSavingEdit(true);
+      await raffleService.updateSaleDetails(editTarget.id, {
+        nombre_comprador: editNombre,
+        telefono: editTelefono,
+        estado_pago: editEstado,
+        notas: editNotas,
+      });
+      showToast(`Datos actualizados para ${editNombre.trim()}.`, 'success');
+      setEditTarget(null);
+      await loadDashboard(true);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'No se pudo actualizar la venta.', 'error');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   const handleSeedData = async () => {
     try {
       setSeeding(true);
@@ -101,22 +167,25 @@ export function AdminDashboardPage() {
     }
   };
 
-  const handleConfirmDelete = async () => {
+  const handleConfirmDeleteOrRelease = async () => {
     if (!deleteTarget || !activeRifa) return;
     try {
       setDeleting(true);
-      const freed = deleteTarget.numeros
+      const { venta, mode } = deleteTarget;
+      const freed = venta.numeros
         .map((n) => formatTicketNumber(n, activeRifa.total_numeros))
         .join(', ');
-      await raffleService.deleteSale(deleteTarget.id);
+      await raffleService.deleteSale(venta.id);
       showToast(
-        `Venta de ${deleteTarget.nombre_comprador} eliminada. Números liberados: ${freed}.`,
+        mode === 'release_pending'
+          ? `Venta pendiente de ${venta.nombre_comprador} liberada. Números disponibles de nuevo: ${freed}.`
+          : `Venta de ${venta.nombre_comprador} eliminada. Números liberados: ${freed}.`,
         'success'
       );
       setDeleteTarget(null);
       await loadDashboard(true);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'No se pudo eliminar la venta.', 'error');
+      showToast(err instanceof Error ? err.message : 'No se pudo liberar/eliminar la venta.', 'error');
     } finally {
       setDeleting(false);
     }
@@ -140,7 +209,7 @@ export function AdminDashboardPage() {
 
   return (
     <div className="min-h-screen bg-[#F3F5F8] text-slate-900 pb-14">
-      {/* Cabecera CRM inspirada en la imagen de referencia 2 */}
+      {/* Cabecera CRM */}
       <header className="bg-[#0E1F36] text-white border-t-4 border-[#F5C451] shadow-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -249,7 +318,6 @@ export function AdminDashboardPage() {
         {loading ? (
           <LoadingSpinner label="Cargando datos del CRM..." />
         ) : !activeRifa ? (
-          /* Estado Base de Datos Vacía — Botón Cargar Datos de Prueba */
           <div className="rounded-3xl bg-white border border-slate-200 shadow-sm p-10 text-center max-w-xl mx-auto space-y-5">
             <div className="mx-auto w-16 h-16 rounded-2xl bg-[#0E1F36] text-[#F5C451] flex items-center justify-center shadow-lg">
               <Database className="w-8 h-8" />
@@ -298,12 +366,55 @@ export function AdminDashboardPage() {
             />
 
             {activeTab === 'dashboard' && (
-              <div className="space-y-6">
-                <div className="flex justify-end">
+              <div className="space-y-5">
+                {/* Barra de Configuración Rápida del Número de WhatsApp de Reservas (guardado en BD) */}
+                <div className="rounded-2xl bg-white border border-slate-200 shadow-sm p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <form
+                    onSubmit={handleSaveWhatsApp}
+                    className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1"
+                  >
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <MessageCircle className="w-4 h-4" />
+                      </span>
+                      <div>
+                        <p className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                          WhatsApp de Reservas (Web Pública)
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Número al que llegarán las reservas desde el tablero público (guardado en BD).
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-1 max-w-md sm:ml-auto lg:ml-4">
+                      <input
+                        type="tel"
+                        value={whatsappInput}
+                        onChange={(e) => setWhatsappInput(e.target.value)}
+                        placeholder="+34 674 92 84 20"
+                        aria-label="Número de WhatsApp de reservas"
+                        className="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-900 focus:border-[#0E1F36] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0E1F36]/15"
+                      />
+                      <button
+                        type="submit"
+                        disabled={savingWhatsapp || whatsappInput.trim() === (activeRifa.whatsapp_contacto || '').trim()}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold px-4 py-2 text-xs shadow cursor-pointer shrink-0"
+                      >
+                        {savingWhatsapp ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Save className="w-3.5 h-3.5" />
+                        )}
+                        <span>Guardar</span>
+                      </button>
+                    </div>
+                  </form>
+
                   <button
                     type="button"
                     onClick={() => setActiveTab('nueva_venta')}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#0E1F36] hover:bg-[#19355c] text-[#F5C451] font-extrabold px-5 py-2.5 text-sm shadow cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#0E1F36] hover:bg-[#19355c] text-[#F5C451] font-extrabold px-5 py-2.5 text-sm shadow cursor-pointer shrink-0"
                   >
                     <UserPlus className="w-4 h-4" />
                     <span>+ Nueva Venta</span>
@@ -315,7 +426,11 @@ export function AdminDashboardPage() {
                   ventas={ventas}
                   soldCount={soldNumbers.length}
                   onInspectSale={setInspectSale}
-                  onDeleteRequest={setDeleteTarget}
+                  onEditSale={openEditModal}
+                  onReleasePendingRequest={(venta) =>
+                    setDeleteTarget({ venta, mode: 'release_pending' })
+                  }
+                  onDeleteRequest={(venta) => setDeleteTarget({ venta, mode: 'delete' })}
                   onCyclePaymentStatus={handleCyclePaymentStatus}
                 />
               </div>
@@ -361,30 +476,137 @@ export function AdminDashboardPage() {
         />
       )}
 
-      {/* Modal Confirmación de Eliminación */}
+      {/* Modal Editar Comprador / Venta */}
+      <Modal
+        open={Boolean(editTarget)}
+        onClose={() => !savingEdit && setEditTarget(null)}
+        title="Editar Venta"
+        subtitle="Actualiza el nombre del comprador, teléfono opcional, estado de pago o notas."
+      >
+        {editTarget && (
+          <form onSubmit={handleSaveEdit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                Nombre del comprador *
+              </label>
+              <input
+                type="text"
+                required
+                value={editNombre}
+                onChange={(e) => setEditNombre(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#0E1F36] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                Teléfono / WhatsApp (opcional)
+              </label>
+              <input
+                type="tel"
+                value={editTelefono}
+                onChange={(e) => setEditTelefono(e.target.value)}
+                placeholder="Dejar vacío si no se dispone"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#0E1F36] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                Estado de pago
+              </label>
+              <select
+                value={editEstado}
+                onChange={(e) => setEditEstado(e.target.value as EstadoPago)}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-[#0E1F36] focus:outline-none"
+              >
+                <option value="pagado">Pagado</option>
+                <option value="sin_confirmar">Sin confirmar</option>
+                <option value="pendiente_pago">Pendiente de pago</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                Notas internas
+              </label>
+              <input
+                type="text"
+                value={editNotas}
+                onChange={(e) => setEditNotas(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-[#0E1F36] focus:outline-none"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2.5 pt-2 border-t border-slate-200">
+              <button
+                type="button"
+                disabled={savingEdit}
+                onClick={() => setEditTarget(null)}
+                className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={savingEdit}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#0E1F36] hover:bg-[#19355c] text-[#F5C451] font-bold px-4 py-2 text-sm cursor-pointer disabled:opacity-60"
+              >
+                {savingEdit ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                <span>Guardar Cambios</span>
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Modal Confirmación de Liberar Venta Pendiente / Eliminar Venta */}
       <Modal
         open={Boolean(deleteTarget)}
         onClose={() => !deleting && setDeleteTarget(null)}
-        title="Eliminar Venta"
-        subtitle="Esta acción liberará inmediatamente los números en la web pública."
+        title={
+          deleteTarget?.mode === 'release_pending'
+            ? 'Liberar Venta Pendiente de Confirmación'
+            : 'Eliminar Venta'
+        }
+        subtitle="Esta acción devolverá inmediatamente todos los números al tablero público como disponibles."
       >
         {deleteTarget && activeRifa && (
           <div className="space-y-4">
             <p className="text-sm text-slate-700 leading-relaxed">
-              ¿Seguro que deseas eliminar la venta de{' '}
-              <strong className="text-slate-900">{deleteTarget.nombre_comprador}</strong> por{' '}
-              <strong className="text-slate-900">
-                {formatCurrency(deleteTarget.monto_total, activeRifa.moneda)}
-              </strong>
-              ?
+              {deleteTarget.mode === 'release_pending' ? (
+                <>
+                  Esta reserva de{' '}
+                  <strong className="text-slate-900">{deleteTarget.venta.nombre_comprador}</strong>{' '}
+                  ({formatCurrency(deleteTarget.venta.monto_total, activeRifa.moneda)}) aún está{' '}
+                  <strong>pendiente de confirmación / pago</strong>. ¿Deseas liberarla para que sus
+                  boletos vuelvan a estar disponibles?
+                </>
+              ) : (
+                <>
+                  ¿Seguro que deseas eliminar la venta de{' '}
+                  <strong className="text-slate-900">{deleteTarget.venta.nombre_comprador}</strong>{' '}
+                  por{' '}
+                  <strong className="text-slate-900">
+                    {formatCurrency(deleteTarget.venta.monto_total, activeRifa.moneda)}
+                  </strong>
+                  ?
+                </>
+              )}
             </p>
-            <div className="rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-800 space-y-1.5">
-              <p className="font-bold">Se liberarán los siguientes números:</p>
+            <div
+              className={`rounded-xl border p-3.5 text-xs space-y-1.5 ${
+                deleteTarget.mode === 'release_pending'
+                  ? 'bg-amber-50 border-amber-200 text-amber-900'
+                  : 'bg-rose-50 border-rose-200 text-rose-800'
+              }`}
+            >
+              <p className="font-bold">Se liberarán los siguientes números ({deleteTarget.venta.numeros.length}):</p>
               <div className="flex flex-wrap gap-1.5">
-                {deleteTarget.numeros.map((n) => (
+                {deleteTarget.venta.numeros.map((n) => (
                   <span
                     key={n}
-                    className="rounded bg-white border border-rose-300 px-2 py-0.5 font-bold text-rose-900"
+                    className="rounded bg-white border border-slate-300 px-2 py-0.5 font-bold text-slate-900"
                   >
                     {formatTicketNumber(n, activeRifa.total_numeros)}
                   </span>
@@ -403,15 +625,25 @@ export function AdminDashboardPage() {
               <button
                 type="button"
                 disabled={deleting}
-                onClick={() => void handleConfirmDelete()}
-                className="inline-flex items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold px-4 py-2 text-sm cursor-pointer disabled:opacity-60"
+                onClick={() => void handleConfirmDeleteOrRelease()}
+                className={`inline-flex items-center gap-2 rounded-xl text-white font-bold px-4 py-2 text-sm cursor-pointer disabled:opacity-60 ${
+                  deleteTarget.mode === 'release_pending'
+                    ? 'bg-amber-600 hover:bg-amber-700'
+                    : 'bg-rose-600 hover:bg-rose-700'
+                }`}
               >
                 {deleting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
+                ) : deleteTarget.mode === 'release_pending' ? (
+                  <Unlock className="w-4 h-4" />
                 ) : (
                   <Trash2 className="w-4 h-4" />
                 )}
-                <span>Sí, eliminar y liberar</span>
+                <span>
+                  {deleteTarget.mode === 'release_pending'
+                    ? 'Sí, liberar boletos'
+                    : 'Sí, eliminar y liberar'}
+                </span>
               </button>
             </div>
           </div>

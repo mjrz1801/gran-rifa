@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { Check, Search, Shuffle, X } from 'lucide-react';
 import type { Rifa } from '../../types/database';
 import { formatCurrency, formatTicketNumber } from '../../lib/formatters';
 
@@ -8,11 +8,22 @@ type FilterMode = 'all' | 'available' | 'sold';
 interface NumberBoardProps {
   rifa: Rifa;
   soldSet: Set<number>;
+  selectedNumbers: number[];
+  onToggleNumber: (num: number) => void;
+  onQuickRandomPick: () => void;
 }
 
-export function NumberBoard({ rifa, soldSet }: NumberBoardProps) {
+export function NumberBoard({
+  rifa,
+  soldSet,
+  selectedNumbers,
+  onToggleNumber,
+  onQuickRandomPick,
+}: NumberBoardProps) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterMode>('all');
+
+  const selectedSet = useMemo(() => new Set(selectedNumbers), [selectedNumbers]);
 
   const allNumbers = useMemo(
     () => Array.from({ length: rifa.total_numeros }, (_, i) => i),
@@ -100,6 +111,18 @@ export function NumberBoard({ rifa, soldSet }: NumberBoardProps) {
               </button>
             ))}
           </div>
+
+          {availableCount > 0 && (
+            <button
+              type="button"
+              onClick={onQuickRandomPick}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[#0B1E3D] px-3 py-2 text-xs font-bold transition-colors cursor-pointer"
+              title="Sugerir un número libre al azar"
+            >
+              <Shuffle className="w-3.5 h-3.5" />
+              <span>Azar</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -107,7 +130,13 @@ export function NumberBoard({ rifa, soldSet }: NumberBoardProps) {
       <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
         <span className="inline-flex items-center gap-2">
           <span className="w-4 h-4 rounded tile-row-0 border inline-block" />
-          Disponible
+          Disponible (clic para elegir)
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="w-4 h-4 rounded bg-emerald-600 border border-emerald-700 inline-flex items-center justify-center text-white">
+            <Check className="w-3 h-3" />
+          </span>
+          Seleccionado por ti
         </span>
         <span className="inline-flex items-center gap-2">
           <span className="w-4 h-4 rounded bg-slate-100 border border-slate-300 relative inline-flex items-center justify-center overflow-hidden">
@@ -136,17 +165,30 @@ export function NumberBoard({ rifa, soldSet }: NumberBoardProps) {
         <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5 sm:gap-2">
           {visibleNumbers.map((num) => {
             const isSold = soldSet.has(num);
+            const isSelected = selectedSet.has(num);
             const rowPaletteIndex = Math.floor(num / 10) % 5;
             const formatted = formatTicketNumber(num, rifa.total_numeros);
 
             return (
-              <div
+              <button
                 key={num}
-                aria-label={isSold ? `Número ${formatted} ocupado` : `Número ${formatted} disponible`}
+                type="button"
+                disabled={isSold}
+                onClick={() => !isSold && onToggleNumber(num)}
+                aria-label={
+                  isSold
+                    ? `Número ${formatted} ocupado`
+                    : isSelected
+                      ? `Número ${formatted} seleccionado`
+                      : `Seleccionar número ${formatted}`
+                }
+                aria-pressed={isSelected}
                 className={`relative flex items-center justify-center h-12 sm:h-14 rounded-lg border-2 font-poster text-lg sm:text-xl font-bold tracking-tight transition-all select-none ${
                   isSold
-                    ? `tile-row-${rowPaletteIndex} opacity-80 text-slate-900/80`
-                    : `tile-row-${rowPaletteIndex} text-slate-950 hover:scale-[1.03] hover:shadow-sm`
+                    ? `tile-row-${rowPaletteIndex} opacity-80 cursor-not-allowed text-slate-900/80`
+                    : isSelected
+                      ? 'bg-emerald-600 border-emerald-800 text-white shadow-md scale-[1.04] ring-2 ring-amber-400 cursor-pointer z-10'
+                      : `tile-row-${rowPaletteIndex} text-slate-950 hover:scale-[1.05] hover:border-emerald-600 hover:shadow-md cursor-pointer`
                 }`}
               >
                 <span className={isSold ? 'line-through decoration-rose-600/60' : ''}>
@@ -180,7 +222,13 @@ export function NumberBoard({ rifa, soldSet }: NumberBoardProps) {
                     />
                   </svg>
                 )}
-              </div>
+
+                {isSelected && !isSold && (
+                  <span className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#F5C451] text-[#081A38] shadow border border-white">
+                    <Check className="w-3 h-3 stroke-[3]" />
+                  </span>
+                )}
+              </button>
             );
           })}
         </div>

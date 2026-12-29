@@ -31,7 +31,7 @@ export function RaffleConfigModal({ open, rifa, onClose, onSaved }: RaffleConfig
   const [moneda, setMoneda] = useState('€');
   const [totalNumeros, setTotalNumeros] = useState('100');
   const [fechaSorteo, setFechaSorteo] = useState('2027-01-06T12:00');
-  const [whatsappContacto, setWhatsappContacto] = useState('34600123456');
+  const [whatsappContacto, setWhatsappContacto] = useState('+34 674 92 84 20');
   const [organizador, setOrganizador] = useState('Amigos del Fútbol');
   const [organizadorLogoUrl, setOrganizadorLogoUrl] = useState('./images/logo-organiza.png');
   const [patrocinador, setPatrocinador] = useState('Sabores del Inka');
@@ -71,7 +71,7 @@ export function RaffleConfigModal({ open, rifa, onClose, onSaved }: RaffleConfig
       setMoneda('€');
       setTotalNumeros('100');
       setFechaSorteo('2027-01-06T12:00');
-      setWhatsappContacto('34600123456');
+      setWhatsappContacto('+34 674 92 84 20');
       setOrganizador('Amigos del Fútbol');
       setOrganizadorLogoUrl('./images/logo-organiza.png');
       setPatrocinador('Sabores del Inka');
@@ -153,13 +153,13 @@ export function RaffleConfigModal({ open, rifa, onClose, onSaved }: RaffleConfig
 
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-              WhatsApp de contacto (con código país)
+              WhatsApp de Reservas (Web Pública)
             </label>
             <input
               type="text"
               value={whatsappContacto}
               onChange={(e) => setWhatsappContacto(e.target.value)}
-              placeholder="Ej. 34600123456"
+              placeholder="Ej. +34 674 92 84 20"
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#0E1F36] focus:outline-none"
             />
           </div>

@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Eye, MessageCircle, Search, Trash2, X } from 'lucide-react';
+import { Eye, MessageCircle, Pencil, Search, Trash2, Unlock, X } from 'lucide-react';
 import type { EstadoPago, Rifa, VentaConNumeros } from '../../types/database';
 import { formatCurrency, formatSaleDate, formatTicketNumber } from '../../lib/formatters';
-import { buildBuyerReceiptWhatsAppUrl } from '../../lib/whatsapp';
+import { buildBuyerReceiptWhatsAppUrl, sanitizePhoneForWhatsApp } from '../../lib/whatsapp';
 import { StatusBadge } from '../common/StatusBadge';
 
 interface SalesTableProps {
@@ -10,6 +10,8 @@ interface SalesTableProps {
   ventas: VentaConNumeros[];
   soldCount: number;
   onInspectSale: (venta: VentaConNumeros) => void;
+  onEditSale: (venta: VentaConNumeros) => void;
+  onReleasePendingRequest: (venta: VentaConNumeros) => void;
   onDeleteRequest: (venta: VentaConNumeros) => void;
   onCyclePaymentStatus: (venta: VentaConNumeros) => Promise<void>;
 }
@@ -19,6 +21,8 @@ export function SalesTable({
   ventas,
   soldCount,
   onInspectSale,
+  onEditSale,
+  onReleasePendingRequest,
   onDeleteRequest,
   onCyclePaymentStatus,
 }: SalesTableProps) {
@@ -31,7 +35,7 @@ export function SalesTable({
       if (statusFilter !== 'all' && venta.estado_pago !== statusFilter) return false;
       if (!q) return true;
       const inName = venta.nombre_comprador.toLowerCase().includes(q);
-      const inPhone = venta.telefono.toLowerCase().includes(q);
+      const inPhone = (venta.telefono || '').toLowerCase().includes(q);
       const inNumbers = venta.numeros.some(
         (num) =>
           formatTicketNumber(num, rifa.total_numeros).includes(q) || String(num) === q
@@ -53,7 +57,7 @@ export function SalesTable({
         <div>
           <h2 className="text-lg font-extrabold text-slate-900">Registro de Compradores</h2>
           <p className="text-xs text-slate-500">
-            Haz clic en la etiqueta de pago para alternar entre Pagado, Sin confirmar y Pendiente.
+            Haz clic en el estado de pago para alternarlo, o usa <strong>Liberar</strong> en ventas pendientes de confirmación para devolver sus boletos al tablero.
           </p>
         </div>
 
@@ -93,7 +97,7 @@ export function SalesTable({
         </div>
       </div>
 
-      {/* Tabla de Ventas estilo Registro de Compradores (Imagen 2) */}
+      {/* Tabla de Ventas */}
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
@@ -119,7 +123,10 @@ export function SalesTable({
               </tr>
             ) : (
               filteredSales.map((venta, idx) => {
-                const waUrl = buildBuyerReceiptWhatsAppUrl(rifa, venta);
+                const hasPhone = Boolean(sanitizePhoneForWhatsApp(venta.telefono || ''));
+                const isPending = venta.estado_pago !== 'pagado';
+                const waUrl = hasPhone ? buildBuyerReceiptWhatsAppUrl(rifa, venta) : '';
+
                 return (
                   <tr
                     key={venta.id}
@@ -137,18 +144,22 @@ export function SalesTable({
                       </span>
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
-                      <div className="flex items-center gap-2">
-                        <span className="text-slate-700 font-medium text-xs">{venta.telefono}</span>
-                        <a
-                          href={waUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title="Escribir por WhatsApp"
-                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 hover:bg-emerald-600 hover:text-white transition-colors"
-                        >
-                          <MessageCircle className="w-3.5 h-3.5" />
-                        </a>
-                      </div>
+                      {hasPhone ? (
+                        <div className="flex items-center gap-2">
+                          <span className="text-slate-700 font-medium text-xs">{venta.telefono}</span>
+                          <a
+                            href={waUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Escribir por WhatsApp"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 hover:bg-emerald-600 hover:text-white transition-colors"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                          </a>
+                        </div>
+                      ) : (
+                        <span className="text-xs italic text-slate-400">Sin teléfono</span>
+                      )}
                     </td>
                     <td className="py-3.5 px-4 text-center font-bold text-slate-700">
                       {venta.cantidad_numeros}
@@ -176,20 +187,38 @@ export function SalesTable({
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap text-right">
                       <div className="inline-flex items-center gap-1.5">
+                        {isPending && (
+                          <button
+                            type="button"
+                            onClick={() => onReleasePendingRequest(venta)}
+                            title="Liberar venta pendiente y devolver números al tablero"
+                            className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-500 hover:text-white px-2.5 py-1.5 text-xs font-bold text-amber-800 transition-colors cursor-pointer"
+                          >
+                            <Unlock className="w-3.5 h-3.5" />
+                            <span>Liberar</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onEditSale(venta)}
+                          title="Editar comprador o teléfono"
+                          className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-100 p-1.5 text-slate-700 cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => onInspectSale(venta)}
                           title="Ver comprobante"
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer"
+                          className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-slate-100 p-1.5 text-slate-700 cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          <span className="hidden xl:inline">Ver</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => onDeleteRequest(venta)}
                           title="Eliminar venta y liberar números"
-                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-600 hover:text-white px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-600 hover:text-white p-1.5 text-rose-700 transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -203,7 +232,7 @@ export function SalesTable({
         </table>
       </div>
 
-      {/* Pie oscuro resumen idéntico a la imagen de referencia 2 */}
+      {/* Pie oscuro resumen */}
       <div className="bg-[#0E1F36] px-5 py-3.5 text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <span className="font-bold text-white">
           Total vendido {formatCurrency(totalSoldAmount, rifa.moneda)}

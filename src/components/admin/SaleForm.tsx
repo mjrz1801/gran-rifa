@@ -56,10 +56,6 @@ export function SaleForm({ rifa, soldNumbers, onSaleCreated }: SaleFormProps) {
       showToast('Ingresa el nombre completo del comprador.', 'error');
       return;
     }
-    if (!telefono.trim()) {
-      showToast('Ingresa el teléfono del comprador.', 'error');
-      return;
-    }
     if (availableCount === 0) {
       showToast('No quedan números disponibles en esta rifa.', 'error');
       return;
@@ -164,14 +160,13 @@ export function SaleForm({ rifa, soldNumbers, onSaleCreated }: SaleFormProps) {
           </div>
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-              Teléfono / WhatsApp *
+              Teléfono / WhatsApp (opcional)
             </label>
             <input
               type="tel"
-              required
               value={telefono}
               onChange={(e) => setTelefono(e.target.value)}
-              placeholder="Ej. +34 611 223 344"
+              placeholder="Opcional (ej. +34 674 92 84 20)"
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#0E1F36] focus:outline-none focus:ring-2 focus:ring-[#0E1F36]/15"
             />
           </div>

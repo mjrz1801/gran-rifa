@@ -6,7 +6,7 @@ import {
   formatSaleDate,
   formatTicketNumber,
 } from '../../lib/formatters';
-import { buildBuyerReceiptWhatsAppUrl } from '../../lib/whatsapp';
+import { buildBuyerReceiptWhatsAppUrl, sanitizePhoneForWhatsApp } from '../../lib/whatsapp';
 import { Modal } from '../common/Modal';
 import { StatusBadge } from '../common/StatusBadge';
 import { useToast } from '../../contexts/ToastContext';
@@ -25,7 +25,8 @@ export function ReceiptModal({ rifa, venta, onClose }: ReceiptModalProps) {
   const formattedNumbers = venta.numeros
     .map((n) => formatTicketNumber(n, rifa.total_numeros))
     .join(', ');
-  const waUrl = buildBuyerReceiptWhatsAppUrl(rifa, venta);
+  const hasPhone = Boolean(sanitizePhoneForWhatsApp(venta.telefono || ''));
+  const waUrl = hasPhone ? buildBuyerReceiptWhatsAppUrl(rifa, venta) : '';
 
   const handleCopy = async () => {
     const text = [
@@ -75,7 +76,7 @@ export function ReceiptModal({ rifa, venta, onClose }: ReceiptModalProps) {
             </div>
             <div>
               <p className="text-xs text-slate-500">Teléfono</p>
-              <p className="font-semibold text-slate-800">{venta.telefono}</p>
+              <p className="font-semibold text-slate-800">{venta.telefono || 'No registrado'}</p>
             </div>
             <div>
               <p className="text-xs text-slate-500">Fecha de registro</p>
@@ -135,15 +136,17 @@ export function ReceiptModal({ rifa, venta, onClose }: ReceiptModalProps) {
             <Printer className="w-4 h-4" />
             <span>Imprimir</span>
           </button>
-          <a
-            href={waUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs font-bold text-white shadow"
-          >
-            <MessageCircle className="w-4 h-4" />
-            <span>Enviar por WhatsApp</span>
-          </a>
+          {hasPhone && (
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs font-bold text-white shadow"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>Enviar por WhatsApp</span>
+            </a>
+          )}
         </div>
       </div>
     </Modal>

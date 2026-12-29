@@ -97,7 +97,7 @@ function buildDefaultRifa(): Rifa {
     moneda: '€',
     total_numeros: 100,
     fecha_sorteo: '2027-01-06T12:00:00+01:00',
-    whatsapp_contacto: '34600123456',
+    whatsapp_contacto: '+34 674 92 84 20',
     organizador: 'Amigos del Fútbol',
     organizador_logo_url: './images/logo-organiza.png',
     patrocinador: 'Sabores del Inka',
@@ -124,16 +124,17 @@ function buildReferencePosterStore(): LocalStoreState {
     estado: EstadoPago;
     modo: 'manual' | 'aleatorio';
   }> = [
-    { nombre: 'Mario', telefono: '+34 611 200 101', numeros: [4, 6, 12, 16, 29], estado: 'pagado', modo: 'manual' },
-    { nombre: 'Ricardo', telefono: '+34 611 200 102', numeros: [3, 7, 17, 37, 47, 57], estado: 'pagado', modo: 'manual' },
-    { nombre: 'Antonio', telefono: '+34 611 200 103', numeros: [5, 9, 13, 44, 82], estado: 'sin_confirmar', modo: 'manual' },
-    { nombre: 'Cristian', telefono: '+34 611 200 104', numeros: [15, 21], estado: 'sin_confirmar', modo: 'aleatorio' },
-    { nombre: 'Rex', telefono: '+34 611 200 105', numeros: [23, 24], estado: 'pagado', modo: 'manual' },
-    { nombre: 'Claudia', telefono: '+34 611 200 106', numeros: [18], estado: 'pagado', modo: 'manual' },
-    { nombre: 'William', telefono: '+34 611 200 107', numeros: [10, 11, 14, 30], estado: 'sin_confirmar', modo: 'aleatorio' },
-    { nombre: 'Prima Yahaira', telefono: '+34 611 200 108', numeros: [50], estado: 'pagado', modo: 'manual' },
-    { nombre: 'Antonio Portero', telefono: '+34 611 200 109', numeros: [75], estado: 'pendiente_pago', modo: 'manual' },
-    { nombre: 'David', telefono: '+34 611 200 110', numeros: [8, 55, 93], estado: 'sin_confirmar', modo: 'aleatorio' },
+    { nombre: 'Mario', telefono: '', numeros: [4, 6, 12, 16, 29], estado: 'pagado', modo: 'manual' },
+    { nombre: 'Ricardo', telefono: '', numeros: [3, 7, 17, 37, 47, 57], estado: 'pagado', modo: 'manual' },
+    { nombre: 'Antonio', telefono: '', numeros: [5, 9, 13, 44, 82], estado: 'sin_confirmar', modo: 'manual' },
+    { nombre: 'Cristian', telefono: '', numeros: [15, 21], estado: 'sin_confirmar', modo: 'aleatorio' },
+    { nombre: 'Rex', telefono: '', numeros: [23, 24], estado: 'pagado', modo: 'manual' },
+    { nombre: 'Claudia', telefono: '', numeros: [18], estado: 'pagado', modo: 'manual' },
+    { nombre: 'William', telefono: '', numeros: [10, 11, 14, 30], estado: 'sin_confirmar', modo: 'aleatorio' },
+    { nombre: 'Prima Yahaira', telefono: '', numeros: [50], estado: 'pagado', modo: 'manual' },
+    { nombre: 'Antonio Portero', telefono: '', numeros: [75], estado: 'pendiente_pago', modo: 'manual' },
+    { nombre: 'David', telefono: '', numeros: [8, 55, 93], estado: 'sin_confirmar', modo: 'aleatorio' },
+    { nombre: 'Por asignar (nuevos del tablero)', telefono: '', numeros: [1, 19, 20, 25, 26, 27, 33, 34, 40, 52, 59], estado: 'sin_confirmar', modo: 'manual' },
   ];
 
   const ventas: Venta[] = [];
@@ -324,11 +325,10 @@ export const raffleService = {
    */
   async createManualSale(input: CreateManualSaleInput): Promise<{ ventaId: string; numeros: number[]; montoTotal: number }> {
     const nombre = input.nombre_comprador.trim();
-    const telefono = input.telefono.trim();
+    const telefono = (input.telefono ?? '').trim();
     const uniqueNumbers = Array.from(new Set(input.numeros)).sort((a, b) => a - b);
 
     if (!nombre) throw new Error('El nombre completo del comprador es obligatorio.');
-    if (!telefono) throw new Error('El teléfono del comprador es obligatorio.');
     if (uniqueNumbers.length === 0) throw new Error('Selecciona al menos un número disponible.');
 
     if (supabase) {
@@ -403,11 +403,10 @@ export const raffleService = {
    */
   async createRandomSale(input: CreateRandomSaleInput): Promise<{ ventaId: string; numeros: number[]; montoTotal: number }> {
     const nombre = input.nombre_comprador.trim();
-    const telefono = input.telefono.trim();
+    const telefono = (input.telefono ?? '').trim();
     const cantidad = Math.floor(input.cantidad);
 
     if (!nombre) throw new Error('El nombre completo del comprador es obligatorio.');
-    if (!telefono) throw new Error('El teléfono del comprador es obligatorio.');
     if (!Number.isInteger(cantidad) || cantidad <= 0) {
       throw new Error('Introduce una cantidad válida mayor que cero.');
     }
@@ -497,6 +496,58 @@ export const raffleService = {
     const sale = store.ventas.find((v) => v.id === ventaId);
     if (!sale) throw new Error('Venta no encontrada.');
     sale.estado_pago = estadoPago;
+    saveLocalStore(store);
+  },
+
+  /**
+   * Actualiza los datos editables de una venta (comprador, teléfono opcional, estado de pago, notas).
+   */
+  async updateSaleDetails(
+    ventaId: string,
+    patch: { nombre_comprador: string; telefono: string; estado_pago: EstadoPago; notas?: string | null }
+  ): Promise<void> {
+    const nombre = patch.nombre_comprador.trim();
+    if (!nombre) throw new Error('El nombre del comprador es obligatorio.');
+
+    const payload = {
+      nombre_comprador: nombre,
+      telefono: patch.telefono.trim(),
+      estado_pago: patch.estado_pago,
+      notas: patch.notas?.trim() || null,
+    };
+
+    if (supabase) {
+      const { error } = await supabase.from('ventas').update(payload).eq('id', ventaId);
+      if (error) throw new Error(error.message);
+      return;
+    }
+
+    const store = loadLocalStore();
+    const sale = store.ventas.find((v) => v.id === ventaId);
+    if (!sale) throw new Error('Venta no encontrada.');
+    Object.assign(sale, payload);
+    saveLocalStore(store);
+  },
+
+  /**
+   * Actualiza directamente en base de datos el número de WhatsApp configurado para reservas públicas.
+   */
+  async updateWhatsAppContacto(rifaId: string, whatsappContacto: string): Promise<void> {
+    const clean = whatsappContacto.trim();
+    if (supabase) {
+      const { error } = await supabase
+        .from('rifas')
+        .update({ whatsapp_contacto: clean })
+        .eq('id', rifaId);
+      if (error) throw new Error(error.message);
+      return;
+    }
+
+    const store = loadLocalStore();
+    const rifa = store.rifas.find((r) => r.id === rifaId);
+    if (!rifa) throw new Error('Rifa no encontrada.');
+    rifa.whatsapp_contacto = clean;
+    rifa.updated_at = new Date().toISOString();
     saveLocalStore(store);
   },
 

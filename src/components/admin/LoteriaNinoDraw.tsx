@@ -3,6 +3,7 @@ import {
   Dices,
   Loader2,
   MessageCircle,
+  RotateCcw,
   Save,
   Sparkles,
   Trophy,
@@ -16,7 +17,7 @@ import {
   isValidLotteryFiveDigit,
   resolveLoteriaNinoDraw,
 } from '../../lib/loteriaNino';
-import { buildWinnerWhatsAppUrl } from '../../lib/whatsapp';
+import { buildWinnerWhatsAppUrl, sanitizePhoneForWhatsApp } from '../../lib/whatsapp';
 import { raffleService } from '../../services/raffleService';
 import { useToast } from '../../contexts/ToastContext';
 import { StatusBadge } from '../common/StatusBadge';
@@ -34,14 +35,22 @@ export function LoteriaNinoDraw({
   sorteos,
   onDrawRecorded,
 }: LoteriaNinoDrawProps) {
-  const [primerPremio, setPrimerPremio] = useState('78908');
-  const [segundoPremio, setSegundoPremio] = useState('06766');
+  const [primerPremio, setPrimerPremio] = useState('');
+  const [segundoPremio, setSegundoPremio] = useState('');
   const [modo, setModo] = useState<ModoSorteo>('oficial');
   const [notas, setNotas] = useState('');
   const [rolling, setRolling] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const { showToast } = useToast();
+
+  const handleClearSimulation = () => {
+    setPrimerPremio('');
+    setSegundoPremio('');
+    setNotas('');
+    setModo('oficial');
+    showToast('Campos del sorteo limpiados.', 'info');
+  };
 
   const isValid = isValidLotteryFiveDigit(primerPremio) && isValidLotteryFiveDigit(segundoPremio);
 
@@ -117,15 +126,28 @@ export function LoteriaNinoDraw({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleSimulateBombo}
-            disabled={rolling}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#F5C451] hover:bg-amber-300 text-[#0E1F36] font-extrabold px-5 py-3 text-sm shadow-lg transition-transform hover:scale-[1.02] cursor-pointer shrink-0 disabled:opacity-60"
-          >
-            <Dices className={`w-5 h-5 ${rolling ? 'animate-spin' : ''}`} />
-            <span>{rolling ? 'Girando bombo...' : 'Simular Bombo Aleatorio'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {(primerPremio || segundoPremio) && (
+              <button
+                type="button"
+                onClick={handleClearSimulation}
+                disabled={rolling}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/10 hover:bg-white/20 text-white font-bold px-4 py-3 text-xs sm:text-sm transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>Limpiar</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleSimulateBombo}
+              disabled={rolling}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#F5C451] hover:bg-amber-300 text-[#0E1F36] font-extrabold px-5 py-3 text-sm shadow-lg transition-transform hover:scale-[1.02] cursor-pointer disabled:opacity-60"
+            >
+              <Dices className={`w-5 h-5 ${rolling ? 'animate-spin' : ''}`} />
+              <span>{rolling ? 'Girando bombo...' : 'Simular Bombo Aleatorio'}</span>
+            </button>
+          </div>
         </div>
 
         <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
@@ -276,20 +298,24 @@ export function LoteriaNinoDraw({
                           <p className="text-lg font-extrabold text-slate-900">
                             {winner.nombre_comprador}
                           </p>
-                          <p className="text-xs text-slate-600">{winner.telefono}</p>
+                          <p className="text-xs text-slate-600">
+                            {winner.telefono || 'Sin teléfono registrado'}
+                          </p>
                         </div>
                         <StatusBadge status={winner.estado_pago} />
                       </div>
 
-                      <a
-                        href={buildWinnerWhatsAppUrl(rifa, winner, card.match.numero, card.title)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2.5 text-xs shadow transition-colors"
-                      >
-                        <MessageCircle className="w-4 h-4" />
-                        <span>Notificar Ganador por WhatsApp</span>
-                      </a>
+                      {sanitizePhoneForWhatsApp(winner.telefono || '') && (
+                        <a
+                          href={buildWinnerWhatsAppUrl(rifa, winner, card.match.numero, card.title)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2.5 text-xs shadow transition-colors"
+                        >
+                          <MessageCircle className="w-4 h-4" />
+                          <span>Notificar Ganador por WhatsApp</span>
+                        </a>
+                      )}
                     </div>
                   ) : (
                     <div className="mt-4 pt-3 border-t border-amber-200 flex items-center gap-2.5 text-amber-900">

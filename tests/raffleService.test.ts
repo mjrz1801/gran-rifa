@@ -148,4 +148,25 @@ describe('Servicio de Rifas — Integridad, Ventas Manuales/Aleatorias y Liberac
     const updated = await raffleService.getAdminDashboard();
     expect(updated.sorteos.length).toBe(1);
   });
+
+  it('permite ventas sin teléfono y actualizar número de WhatsApp de reservas', async () => {
+    await raffleService.seedSampleData();
+    const { activeRifa } = await raffleService.getAdminDashboard();
+    expect(activeRifa).not.toBeNull();
+
+    await raffleService.updateWhatsAppContacto(activeRifa!.id, '+34 674 92 84 20');
+    const saleNoPhone = await raffleService.createManualSale({
+      rifa_id: activeRifa!.id,
+      nombre_comprador: 'Reserva Sin Telefono',
+      telefono: '',
+      numeros: [98, 99],
+      estado_pago: 'sin_confirmar',
+    });
+    expect(saleNoPhone.numeros).toEqual([98, 99]);
+
+    const after = await raffleService.getAdminDashboard();
+    expect(after.activeRifa?.whatsapp_contacto).toBe('+34 674 92 84 20');
+    const created = after.ventas.find((v) => v.id === saleNoPhone.ventaId);
+    expect(created?.telefono).toBe('');
+  });
 });

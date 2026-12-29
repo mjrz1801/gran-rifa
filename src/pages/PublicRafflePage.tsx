@@ -6,11 +6,14 @@ import type { Rifa } from '../types/database';
 import { PublicBoardSkeleton } from '../components/common/LoadingSpinner';
 import { RaffleHero } from '../components/public/RaffleHero';
 import { NumberBoard } from '../components/public/NumberBoard';
+import { WhatsAppBar } from '../components/public/WhatsAppBar';
 import { useToast } from '../contexts/ToastContext';
+import { formatTicketNumber } from '../lib/formatters';
 
 export function PublicRafflePage() {
   const [rifa, setRifa] = useState<Rifa | null>(null);
   const [soldNumbers, setSoldNumbers] = useState<number[]>([]);
+  const [selectedNumbers, setSelectedNumbers] = useState<number[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const { showToast } = useToast();
@@ -26,6 +29,8 @@ export function PublicRafflePage() {
         const data = await raffleService.getPublicRaffle();
         setRifa(data.rifa);
         setSoldNumbers(data.soldNumbers);
+        const freshSold = new Set(data.soldNumbers);
+        setSelectedNumbers((prev) => prev.filter((n) => !freshSold.has(n)));
       } catch (err) {
         showToast(
           err instanceof Error ? err.message : 'No se pudo cargar la información de la rifa.',
@@ -43,12 +48,35 @@ export function PublicRafflePage() {
     void loadData(false);
   }, [loadData]);
 
+  const toggleNumber = (num: number) => {
+    if (soldSet.has(num)) return;
+    setSelectedNumbers((prev) =>
+      prev.includes(num) ? prev.filter((n) => n !== num) : [...prev, num].sort((a, b) => a - b)
+    );
+  };
+
+  const quickRandomPick = () => {
+    if (!rifa) return;
+    const pool: number[] = [];
+    const selectedSet = new Set(selectedNumbers);
+    for (let i = 0; i < rifa.total_numeros; i++) {
+      if (!soldSet.has(i) && !selectedSet.has(i)) pool.push(i);
+    }
+    if (pool.length === 0) {
+      showToast('Ya tienes seleccionados todos los números disponibles.', 'info');
+      return;
+    }
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    setSelectedNumbers((prev) => [...prev, chosen].sort((a, b) => a - b));
+    showToast(`Número ${formatTicketNumber(chosen, rifa.total_numeros)} añadido a tu selección.`, 'success');
+  };
+
   if (loading) {
     return <PublicBoardSkeleton />;
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-12">
+    <div className="min-h-screen bg-slate-100 pb-28">
       {/* Barra superior compacta */}
       <header className="bg-[#081A38] text-white border-b border-white/10">
         <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
@@ -103,10 +131,25 @@ export function PublicRafflePage() {
         ) : (
           <>
             <RaffleHero rifa={rifa} soldCount={soldNumbers.length} />
-            <NumberBoard rifa={rifa} soldSet={soldSet} />
+            <NumberBoard
+              rifa={rifa}
+              soldSet={soldSet}
+              selectedNumbers={selectedNumbers}
+              onToggleNumber={toggleNumber}
+              onQuickRandomPick={quickRandomPick}
+            />
           </>
         )}
       </main>
+
+      {rifa && (
+        <WhatsAppBar
+          rifa={rifa}
+          selectedNumbers={selectedNumbers}
+          onClear={() => setSelectedNumbers([])}
+          onRemoveNumber={toggleNumber}
+        />
+      )}
 
       <footer className="max-w-5xl mx-auto px-4 pt-6 pb-8 text-center text-xs text-slate-500">
         <p>
